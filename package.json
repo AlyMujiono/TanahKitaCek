@@ -1,0 +1,13 @@
+{
+  "name": "tanahkita-local",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local development server for TanahKita.id WebGIS prototype",
+  "scripts": {
+    "dev": "node server.mjs",
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "mysql2": "^3.27.0"
+  }
+}
