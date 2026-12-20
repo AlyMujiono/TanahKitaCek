@@ -359,6 +359,7 @@
           <option value="Jabodetabek">Jakarta / Jabodetabek</option>
           <option value="Yogyakarta">Yogyakarta (DIY)</option>
           <option value="Bali">Bali</option>
+          <option value="Purbalingga">Purbalingga</option>
         </select>
         <select
           id="filterStatus"
@@ -396,6 +397,32 @@
           <option value="1000000000">≤ Rp 1 Miliar</option>
           <option value="3000000000">≤ Rp 3 Miliar</option>
           <option value="10000000000">≤ Rp 10 Miliar</option>
+        </select>
+        <select
+          id="zntFilterYear"
+          aria-label="Filter tahun ZNT"
+          class="text-xs font-semibold bg-white text-black border border-emerald-300 rounded-lg px-2.5 py-1.5 shrink-0"
+        >
+          <option value="all">ZNT: Semua Tahun</option>
+        </select>
+        <select
+          id="zntFilterUsage"
+          aria-label="Filter penggunaan ZNT"
+          class="text-xs font-semibold bg-white text-black border border-emerald-300 rounded-lg px-2.5 py-1.5 shrink-0"
+        >
+          <option value="all">Semua Penggunaan ZNT</option>
+        </select>
+        <select
+          id="zntFilterValue"
+          aria-label="Filter nilai ZNT"
+          class="text-xs font-semibold bg-white text-black border border-emerald-300 rounded-lg px-2.5 py-1.5 shrink-0"
+        >
+          <option value="all">Semua Nilai ZNT</option>
+          <option value="0-100000">Di bawah Rp100 ribu/m²</option>
+          <option value="100000-250000">Rp100–250 ribu/m²</option>
+          <option value="250000-500000">Rp250–500 ribu/m²</option>
+          <option value="500000-1000000">Rp500 ribu–1 juta/m²</option>
+          <option value="1000000-999999999999">Di atas Rp1 juta/m²</option>
         </select>
         <button
           id="filterFavBtn"
@@ -1002,6 +1029,7 @@
                 <option value="Jabodetabek">Jakarta / Jabodetabek</option>
                 <option value="Yogyakarta">Yogyakarta (DIY)</option>
                 <option value="Bali">Bali</option>
+                <option value="Purbalingga">Purbalingga</option>
               </select>
             </div>
             <div>
@@ -1804,10 +1832,115 @@
           selectedZNTLayer = null;
           document.getElementById("selectedZNTPanel").classList.add("hidden");
         });
+      const allZNTLayers = [];
       const purbalinggaZNTLayer = L.geoJSON(null, {
         style: zntStyle,
-        onEachFeature: (feature, layer) => bindZNTInfo(feature, layer),
+        onEachFeature: (feature, layer) => {
+          allZNTLayers.push(layer);
+          bindZNTInfo(feature, layer);
+        },
       }).addTo(map);
+
+      const getZNTNumericValue = (properties = {}) => {
+        const raw = zntProperty(
+          properties,
+          "price_text",
+          "NILBULAT",
+          "NILAIZN",
+          "price_value",
+        );
+        if (typeof raw === "number") return raw;
+        const parsed = Number(
+          String(raw)
+            .replace(/[^0-9,-]/g, "")
+            .replace(/\./g, "")
+            .replace(",", "."),
+        );
+        return Number.isFinite(parsed) ? parsed : 0;
+      };
+      function populateZNTFilterOptions() {
+        const years = new Set(),
+          usages = new Set();
+        allZNTLayers.forEach((layer) => {
+          const p = layer.feature?.properties || {};
+          const year = zntProperty(p, "valuation_year", "THNNILAI", "TAHUN");
+          const usage = zntProperty(
+            p,
+            "usage_type",
+            "PENGGUNAAN",
+            "JENIS_PENGGUNAAN",
+          );
+          if (year !== "—") years.add(String(year));
+          if (usage !== "—") usages.add(String(usage));
+        });
+        const yearSelect = document.getElementById("zntFilterYear");
+        const usageSelect = document.getElementById("zntFilterUsage");
+        yearSelect.innerHTML =
+          '<option value="all">ZNT: Semua Tahun</option>' +
+          [...years]
+            .sort()
+            .map(
+              (v) =>
+                `<option value="${escapeHTML(v)}">Tahun ${escapeHTML(v)}</option>`,
+            )
+            .join("");
+        usageSelect.innerHTML =
+          '<option value="all">Semua Penggunaan ZNT</option>' +
+          [...usages]
+            .sort((a, b) => a.localeCompare(b, "id"))
+            .map(
+              (v) =>
+                `<option value="${escapeHTML(v)}">${escapeHTML(v)}</option>`,
+            )
+            .join("");
+      }
+      function applyZNTFilters() {
+        const year = document.getElementById("zntFilterYear").value;
+        const usage = document.getElementById("zntFilterUsage").value;
+        const valueRange = document.getElementById("zntFilterValue").value;
+        let visible = 0;
+        allZNTLayers.forEach((layer) => {
+          const p = layer.feature?.properties || {};
+          const layerYear = String(
+            zntProperty(p, "valuation_year", "THNNILAI", "TAHUN"),
+          );
+          const layerUsage = String(
+            zntProperty(p, "usage_type", "PENGGUNAAN", "JENIS_PENGGUNAAN"),
+          );
+          const price = getZNTNumericValue(p);
+          let priceMatch = true;
+          if (valueRange !== "all") {
+            const [min, max] = valueRange.split("-").map(Number);
+            priceMatch = price >= min && price < max;
+          }
+          const matches =
+            (year === "all" || layerYear === year) &&
+            (usage === "all" ||
+              layerUsage.toLocaleLowerCase("id") ===
+                usage.toLocaleLowerCase("id")) &&
+            priceMatch;
+          if (matches) {
+            if (!purbalinggaZNTLayer.hasLayer(layer))
+              purbalinggaZNTLayer.addLayer(layer);
+            visible++;
+          } else {
+            if (purbalinggaZNTLayer.hasLayer(layer))
+              purbalinggaZNTLayer.removeLayer(layer);
+          }
+        });
+        const active =
+          year !== "all" || usage !== "all" || valueRange !== "all";
+        const resetButton = document.getElementById("resetFiltersBtn");
+        if (resetButton && active) resetButton.classList.remove("hidden");
+        showToast(
+          active
+            ? `Filter ZNT: ${visible} dari ${allZNTLayers.length} zona ditampilkan.`
+            : `Semua ${visible} zona ZNT ditampilkan.`,
+        );
+      }
+      ["zntFilterYear", "zntFilterUsage", "zntFilterValue"].forEach((id) => {
+        document.getElementById(id).addEventListener("change", applyZNTFilters);
+      });
       L.control
         .layers(
           null,
@@ -1855,6 +1988,7 @@
           )
             throw new Error("API tidak mengembalikan fitur GeoJSON.");
           purbalinggaZNTLayer.addData(geojson);
+          populateZNTFilterOptions();
           if (purbalinggaZNTLayer.getLayers().length)
             map.fitBounds(purbalinggaZNTLayer.getBounds(), {
               padding: [24, 24],
@@ -1873,6 +2007,7 @@
               throw new Error("File GeoJSON lokal tidak ditemukan.");
             const geojson = await response.json();
             purbalinggaZNTLayer.addData(geojson);
+            populateZNTFilterOptions();
             if (purbalinggaZNTLayer.getLayers().length)
               map.fitBounds(purbalinggaZNTLayer.getBounds(), {
                 padding: [24, 24],
@@ -2801,6 +2936,9 @@
               cert !== "all" ||
               type !== "all" ||
               maxP !== "all" ||
+              document.getElementById("zntFilterYear").value !== "all" ||
+              document.getElementById("zntFilterUsage").value !== "all" ||
+              document.getElementById("zntFilterValue").value !== "all" ||
               showFavoritesOnly
             ),
           );
@@ -3144,6 +3282,10 @@
             "filterType",
             "filterPrice",
           ].forEach((id) => (document.getElementById(id).value = "all"));
+          ["zntFilterYear", "zntFilterUsage", "zntFilterValue"].forEach(
+            (id) => (document.getElementById(id).value = "all"),
+          );
+          applyZNTFilters();
           showFavoritesOnly = false;
           clearSearchBoundsOverlay();
           renderAll();

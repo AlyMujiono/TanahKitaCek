@@ -4,8 +4,14 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import mysql from "mysql2/promise";
 
+// ----------BACKUPLOCALHAMDAN-------------
+// const root = path.dirname(fileURLToPath(import.meta.url));
+// const host = "127.0.0.1";
+// const port = Number(process.env.PORT || 4173);
+// ----------BACKUPLOCALHAMDAN-------------
+
 const root = path.dirname(fileURLToPath(import.meta.url));
-const host = "127.0.0.1";
+const host = "0.0.0.0";
 const port = Number(process.env.PORT || 4173);
 
 // ==========================================
@@ -135,7 +141,11 @@ async function getStatistics(res) {
 
 async function getZNT(req, res) {
   try {
-    const params = new URL(req.url, `http://${host}:${port}`).searchParams;
+    // ----------BACKUPLOCALHAMDAN-------------
+    // const params = new URL(req.url, `http://${host}:${port}`).searchParams;
+    // ----------BACKUPLOCALHAMDAN-------------
+
+    const params = new URL(req.url, `http://${req.headers.host}`).searchParams;
 
     const conditions = [];
     const values = [];
@@ -374,12 +384,26 @@ const server = http.createServer(async (req, res) => {
 // START SERVER
 // ==========================================
 
+// ----------BACKUPLOCALHAMDAN-------------
+// server.listen(port, host, () => {
+//   console.log("\n======================================");
+//   console.log("       TANAHKITA.ID LOCAL SERVER");
+//   console.log("======================================");
+//   console.log(`Frontend : http://${host}:${port}`);
+//   console.log(`API      : http://${host}:${port}/api`);
+//   console.log(`Database : tanahkita_db`);
+//   console.log("======================================");
+//   console.log("Tekan Ctrl + C untuk menghentikan server.\n");
+// });
+// ----------BACKUPLOCALHAMDAN-------------
+
 server.listen(port, host, () => {
   console.log("\n======================================");
   console.log("       TANAHKITA.ID LOCAL SERVER");
   console.log("======================================");
-  console.log(`Frontend : http://${host}:${port}`);
-  console.log(`API      : http://${host}:${port}/api`);
+  console.log(`Local    : http://localhost:${port}`);
+  console.log(`Network  : http://192.168.18.113:${port}`);
+  console.log(`API      : http://localhost:${port}/api`);
   console.log(`Database : tanahkita_db`);
   console.log("======================================");
   console.log("Tekan Ctrl + C untuk menghentikan server.\n");
